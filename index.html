@@ -1,1 +1,131 @@
 
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sakila Live</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+body {
+  background:#101522;
+  color:white;
+  font-family:Arial;
+  text-align:center;
+  padding:25px 15px;
+}
+.box {
+  background:#202b40;
+  padding:22px;
+  border-radius:18px;
+  max-width:420px;
+  margin:35px auto;
+}
+input,button {
+  width:90%;
+  padding:14px;
+  margin:9px;
+  border:0;
+  border-radius:9px;
+  font-size:16px;
+}
+button {
+  background:#1688ff;
+  color:white;
+  font-weight:bold;
+}
+video {
+  width:100%;
+  margin-top:15px;
+  border-radius:12px;
+  background:black;
+}
+small {color:#b7c5dc}
+</style>
+</head>
+<body>
+<div class="box">
+<h1>❤️ Sakila Live</h1>
+<p>Live Screen Sharing</p>
+
+<p>তোমার সংযোগ ID:</p>
+<h3 id="myid">Connecting...</h3>
+<button onclick="copyID()">Copy ID</button>
+
+<hr>
+
+<h3>স্ক্রিন শেয়ার</h3>
+<input id="viewer" placeholder="Viewer ID লিখুন">
+<button onclick="startShare()">Start Screen Share</button>
+<button onclick="stopShare()">Stop Sharing</button>
+
+<hr>
+
+<h3>লাইভ স্ক্রিন দেখা</h3>
+<input id="owner" placeholder="Sharer ID লিখুন">
+<button onclick="connectView()">Connect</button>
+
+<video id="screen" autoplay playsinline controls></video>
+<p id="status">Waiting for connection...</p>
+<small>স্ক্রিন শেয়ার শুধু ব্যবহারকারীর স্পষ্ট অনুমতিতে চালু হবে।</small>
+</div>
+
+<script>
+const peer = new Peer();
+let stream = null;
+let calls = [];
+
+peer.on('open', id => {
+ document.getElementById('myid').innerText = id;
+});
+
+peer.on('error', err => {
+ document.getElementById('status').innerText = err.message;
+});
+
+function copyID() {
+ const id = peer.id;
+ if(id) navigator.clipboard.writeText(id);
+}
+
+async function startShare() {
+ try {
+  const target = document.getElementById('viewer').value.trim();
+  if(!target) return alert('Viewer ID লিখুন');
+  stream = await navigator.mediaDevices.getDisplayMedia({
+   video:true,
+   audio:false
+  });
+  const call = peer.call(target, stream);
+  calls.push(call);
+  document.getElementById('status').innerText='Screen sharing active';
+  stream.getVideoTracks()[0].onended = stopShare;
+ } catch(e) {
+  document.getElementById('status').innerText='Sharing cancelled or unavailable';
+ }
+}
+
+function connectView() {
+ const target = document.getElementById('owner').value.trim();
+ if(!target) return alert('Sharer ID লিখুন');
+ document.getElementById('status').innerText='Connecting...';
+}
+
+peer.on('call', call => {
+ call.answer();
+ call.on('stream', remote => {
+  document.getElementById('screen').srcObject=remote;
+  document.getElementById('status').innerText='Live connection';
+ });
+});
+
+function stopShare() {
+ if(stream) stream.getTracks().forEach(t=>t.stop());
+ calls.forEach(c=>c.close());
+ calls=[];
+ document.getElementById('screen').srcObject=null;
+ document.getElementById('status').innerText='Sharing stopped';
+}
+</script>
+</body>
+</html>
